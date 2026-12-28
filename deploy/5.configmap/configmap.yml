@@ -3,5 +3,5 @@ kind: ConfigMap
 metadata:
   name: campus-schedule-settings
 data:
-  campusVersion: "1.0"
+  campusVersion: "2.0"
   logLevelDefault: "Information"

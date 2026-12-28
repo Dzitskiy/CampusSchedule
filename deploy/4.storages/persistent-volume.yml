@@ -16,6 +16,8 @@ metadata:
   labels:
     app: campus-schedule
 spec:
+  securityContext:
+    fsGroup: 1654
   containers:
     - name: campus-schedule
       image: campus-schedule:1.0
