@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: campus
+  template:
+    metadata:
+      labels:
+        app: campus
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: campus
+      containers:
+        - name: campus
+          image: campus-schedule:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080

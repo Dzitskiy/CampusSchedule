@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-schedule-service
+  labels:
+    app: campus-schedule
+    version: "1.0"
+spec:
+  type: LoadBalancer
+  ports:
+  - name: http
+    port: 5000
+    targetPort: 8080
+  selector:
+    app.kubernetes.io/name: campus-schedule

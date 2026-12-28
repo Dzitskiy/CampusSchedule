@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CampusSchedule / Кластер</title>
+<style>
+*{box-sizing:border-box}body{margin:3vh 5vw;background:#091934;color:#fafcff;font:clamp(16px,1.55vw,28px) system-ui}header,section,article{display:flex;justify-content:space-between;align-items:center;gap:1em;flex-wrap:wrap}header{color:#9cb7ed}h1{font-size:1.35em;color:white}section{margin:1em 0 1.5em}strong{font-size:2em;display:block}small{color:#bbcff3}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}div.pod{background:#10284b;padding:1em;border-top:5px solid currentColor;overflow-wrap:anywhere}b{font-size:1.4em}em{font-style:normal;color:white;font-size:.85em} .ok{color:#74ecda}.bad{color:#ffac8a}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;border-bottom:1px solid #264266;padding:.35em;font-size:.9em}th{font-weight:400;color:#aec6f5}td:nth-child(2){overflow-wrap:anywhere}td:last-child,th:last-child{text-align:right}h2{font-size:1.1em;margin-top:1.5em}
+</style>
+<header><h1>CampusSchedule</h1>kind-campus / campus</header><aside id="warn" class="bad">Подключение…</aside>
+<section id="stats"></section><article id="pods"></article>
+<h2>Запросы к Service из Pod client</h2><table><thead><tr><th>Время</th><th>Экземпляр</th><th>Версия</th><th>HTTP</th><th>Время curl</th></tr></thead><tbody></tbody></table>
+<script>
+const el=s=>document.querySelector(s);
+function add(p,tag,value,css=''){let e=document.createElement(tag);e.className=css;e.textContent=value;p.append(e);return e}
+async function tick(){try{
+const s=await (await fetch('/state')).json();el('#warn').textContent=s.warning;
+const stats=el('#stats'),pods=el('#pods'),rows=el('tbody');[stats,pods,rows].forEach(e=>e.replaceChildren());
+for(const [label,v,css] of [['Готовые Pod',s.pods.filter(p=>p.ready).length+' / '+s.pods.length,''],['Всего проб',s.total,''],['HTTP 200',s.total-s.errors,'ok'],['Ошибки и сбои проб',s.errors,s.errors?'bad':'']]){
+const d=add(stats,'div','');add(d,'small',label);add(d,'strong',v,css)}
+for(const p of s.pods){let d=add(pods,'div','','pod '+(p.ready?'ok':'bad'));add(d,'b','v'+p.version);add(d,'div',p.ready?'Готов':'Не готов');add(d,'em',p.name);add(d,'div',p.node);add(d,'small','Ответов 200: '+(s.counts[p.name]||0))}
+for(const r of s.history){let tr=add(rows,'tr','');for(const v of [r.time,r.name,r.version,r.code,r.ms===null?'—':r.ms+' мс'])add(tr,'td',v,r.code==='200'?'':'bad')}
+}catch{el('#warn').textContent='Панель отключена. Данные не обновляются.'}setTimeout(tick,900)}tick()
+</script></html>

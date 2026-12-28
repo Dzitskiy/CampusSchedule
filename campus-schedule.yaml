@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campus-schedule
+  labels:
+    app: campus-schedule
+    version: "1.0"
+  annotations:
+    kubernetes.io/change-cause: "campus-schedule 1.0, replicas=2"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: campus-schedule
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: campus-schedule
+        app: campus-schedule
+        version: "1.0"
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: campus-schedule
+        image: campus-schedule:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: CAMPUS_VERSION
+          value: "1.0"
+        - name: ASPNETCORE_HTTP_PORTS
+          value: "8080"
+        - name: Logging__LogLevel__Default
+          valueFrom:
+            configMapKeyRef:
+              name: campus-schedule-settings
+              key: logLevelDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          timeoutSeconds: 2 # Default is 1
+          periodSeconds: 5 # Default is 10
+          failureThreshold: 3 # Default is 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 3
+          timeoutSeconds: 2 # Default is 1
+          periodSeconds: 2 # Default is 10
+          failureThreshold: 3 # Default is 3
+        volumeMounts:
+        - name: campus-schedule-settings-vol
+          mountPath: /app/config
+      volumes:
+      - name: campus-schedule-settings-vol
+        configMap:
+          name: campus-schedule-settings
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-schedule-service
+  labels:
+    app: campus-schedule
+    version: "1.0"
+spec:
+  type: LoadBalancer
+  ports:
+  - name: http
+    port: 5000
+    targetPort: 8080
+  selector:
+    app.kubernetes.io/name: campus-schedule
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: campus-schedule-settings
+  labels:
+    app: campus-schedule
+    version: "1.0"
+    env: dev
+data:
+  logLevelDefault: "Information"
+  appsettings.json: |
+    {
+      "Logging": {
+        "LogLevel": {
+          "Default": "Information",
+          "Microsoft": "Warning",
+          "Microsoft.Hosting.Lifetime": "Information"
+        }
+      },
+      "AllowedHosts": "*"
+    }
