@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: campus-schedule
+  labels:
+    app: campus-schedule
+spec:
+  containers:
+    - name: campus-schedule
+      image: campus-schedule:1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
+      livenessProbe:
+        exec:
+          command: ["test", "-f", "/app/CampusSchedule.dll"]
+        initialDelaySeconds: 10
+        periodSeconds: 5
+      readinessProbe:
+        exec:
+          command: ["test", "-d", "/app/wwwroot"]
+        initialDelaySeconds: 3
+        periodSeconds: 5

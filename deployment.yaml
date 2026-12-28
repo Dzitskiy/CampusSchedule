@@ -12,14 +12,6 @@ spec:
       labels:
         app: campus
     spec:
-      automountServiceAccountToken: false
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              app: campus
       containers:
         - name: campus
           image: campus-schedule:1.0

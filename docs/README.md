@@ -1,12 +1,12 @@
 # Документация CampusSchedule
 
-Практическое руководство по проекту: от установки инструментов до управляемого обновления в Kubernetes. Все команды выполняются **вручную**, из корня проекта. Никаких автоматических скриптов, никакого `kind` — только `kubectl` против уже доступного кластера.
+Практическое руководство по проекту: от установки инструментов до управляемого обновления в Kubernetes. Все команды выполняются **вручную**, из корня проекта. Никаких готовых скриптов, никакого `kind` — только `kubectl` против однонодного кластера из Docker Desktop.
 
 ## Содержание
 
 | Раздел | Что внутри | Время |
 |---|---|---|
-| [01. Установка инструментов](01-install.md) | Docker Engine / Docker Desktop, Docker Compose, kubectl — Linux и Windows | 20–30 мин |
+| [01. Установка инструментов](01-install.md) | Docker Desktop, Docker Compose, kubectl, включение Kubernetes | 20–30 мин |
 | [02. Локальный запуск](02-local-run.md) | `dotnet run`, проверка `/api/info` и `/api/schedule` | 5 мин |
 | [03. Docker: образ и контейнер](03-docker.md) | `docker build`, `docker run`, остановка, первый сбой | 10 мин |
 | [04. Docker Compose и nginx](04-compose.md) | `docker-compose.yaml`, `nginx.conf`, порт 8081, логи | 10 мин |
@@ -41,14 +41,13 @@ HTTP-маршруты:
 | [`CampusSchedule.csproj`](../CampusSchedule.csproj:1) | проект, `net10.0` |
 | [`wwwroot/index.html`](../wwwroot/index.html) | страница расписания |
 | [`Dockerfile`](../Dockerfile:1) | многоэтапная сборка: SDK 10.0 → publish → runtime ASP.NET 10.0, пользователь `app`, порт 8080 |
-| [`.dockerignore`](../.dockerignore:1) | в контекст сборки попадают только исходники |
+| [`.dockerignore`](../.dockerignore:1) | стандартный шаблон .NET: из контекста сборки исключены `bin/`, `obj/`, `.git/`, `docs/`, `deploy/` |
 | [`docker-compose.yaml`](../docker-compose.yaml:1) | два сервиса: `campus` и `proxy` (nginx) |
 | [`nginx.conf`](../nginx.conf:1) | проксирование на `http://campus:8080` |
 | [`deployment.yaml`](../deployment.yaml:1) | Deployment, 1 реплика, образ `campus-schedule:1.0` |
 | [`service.yaml`](../service.yaml:1) | ClusterIP Service, 80 → 8080 |
-| [`k8s/rolling.yaml`](../k8s/rolling.yaml:1) | 3 реплики, `minReadySeconds`, `maxSurge`/`maxUnavailable`, readiness и liveness |
-| [`k8s/client.yaml`](../k8s/client.yaml:1) | Pod `client` с curl для запросов по DNS-имени `campus` |
-| [`demo.sh`](../demo.sh:1) | сценарий мастер-класса на Bash с `kind` — **в этой документации не используется** |
+| [`rolling.yaml`](../rolling.yaml:1) | 3 реплики, `minReadySeconds`, `maxSurge`/`maxUnavailable`, readiness и liveness |
+| [`deploy/`](../deploy/) | отдельные примеры: Pod, Deployment, Service, HPA, тома, ConfigMap, Secret |
 
 ## Используемые порты
 
@@ -62,8 +61,8 @@ HTTP-маршруты:
 
 - Все команды выполняются из **корня проекта** (рядом с `Program.cs` и `Dockerfile`).
 - Linux/macOS — Bash. Windows — PowerShell; команды даны для обеих систем там, где синтаксис различается.
-- Если используете свой кластер Kubernetes, убедитесь, что текущий контекст — именно учебный: `kubectl config current-context`. Не выполняйте удаление объектов в чужом кластере.
-- Образ собирается локально. Чтобы кластер увидел его, образ должен быть доступен узлам: либо вы работаете в кластере с общим Docker daemon (Docker Desktop), либо публикуете образ в реестр, либо загружаете его в узлы средствами вашей платформы.
+- Kubernetes включается в Docker Desktop (Settings → Kubernetes → Enable Kubernetes). Контекст — `docker-desktop`, узел один.
+- Образ собирается локально и сразу виден кластеру: Docker Desktop использует общий образный кэш для своего узла. Реестр и загрузка образов в узлы не нужны.
 
 ## Порядок прохождения
 

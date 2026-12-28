@@ -21,19 +21,19 @@
 | `yaml: line N: did not find expected key` | `docker compose config` | исправить отступы (только пробелы) |
 | PowerShell: `curl` просит URL | `Get-Command curl` → `Alias` | `curl.exe` или `Remove-Item Alias:curl -Force` |
 | Pod `Pending` | `kubectl describe pod <имя>` раздел Events | не хватает ресурсов, taints, или PVC не готов |
-| Pod `ImagePullBackOff` / `ErrImagePull` | `kubectl describe pod <имя>`, `docker image ls` | образ недоступен узлам: см. [5.0](05-kubernetes.md#как-образ-попадает-в-кластер) |
+| Pod `ImagePullBackOff` / `ErrImagePull` | `kubectl describe pod <имя>`, `docker image ls` | образ не собран локально: см. [5.0](05-kubernetes.md#как-образ-попадает-в-кластер) |
 | Pod `0/1 Running`, версия 3.0 | `kubectl describe pod`, `kubectl logs` | ожидаемо: `/ready` 503. Выполнить откат |
 | Pod `CrashLoopBackOff` | `kubectl logs <имя> --previous` | проверка `ENTRYPOINT`, конфигурации, переменных |
 | Pod `Terminating` не исчезает | `kubectl describe pod <имя>` | финализаторы, `terminationGracePeriodSeconds`; не удалять принудительно без понимания |
 | Pod `Running`, но не в EndpointSlice | `kubectl get pod <имя> -o jsonpath='{.status.containerStatuses[0].ready}'` | readiness не проходит: смотреть `/ready` напрямую |
-| Service не отвечает из `client` | `kubectl get pods --show-labels`, `endpointslices` | селектор не совпадает с метками Pod, или Pod не готов |
+| Service не отвечает изнутри кластера | `kubectl get pods --show-labels`, `kubectl get endpointslices` | селектор не совпадает с метками Pod, или Pod не готов |
 | Deployment `1/2` или `2/3` | `kubectl get rs`, `kubectl describe deployment` | пробы не проходят либо не хватает ресурсов |
 | `rollout status` висит | `kubectl get pods`, `kubectl get events --sort-by=.metadata.creationTimestamp` | ждать или откатывать; `progressDeadlineSeconds` = 600 |
 | `selector does not match template labels` | манифест | метки `spec.selector` и `spec.template.metadata.labels` должны совпадать |
 | `field is immutable` при `apply` | изменение `spec.selector` | удалить и создать Deployment заново |
 | `port-forward` обрывается | выбрать заново | после rollout Pod сменился, туннель к старому закрылся |
-| Браузер через `port-forward` показывает одну реплику | по устройству туннеля | для распределения использовать `kubectl exec client -- curl` |
-| `kubectl: connection refused` | `kubectl config current-context`, `kubectl cluster-info` | кластер выключен или неверный контекст |
+| Браузер через `port-forward` показывает одну реплику | по устройству туннеля | для распределения использовать временный Pod с `curl` (см. 6.2) |
+| `kubectl: connection refused` | `kubectl config current-context` | Kubernetes выключен в Docker Desktop: Settings → Kubernetes |
 | Объекты «не там» | `kubectl config view --minify -o jsonpath='{.contexts[0].context.namespace}'` | задать namespace: `--namespace` или `config set-context` |
 
 ## 6.2. Универсальный набор команд
@@ -102,9 +102,10 @@ kubectl logs <ИМЯ> --previous           # если контейнер пер�
 kubectl get pods -l app=campus \
   -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,RESTARTS:.status.containerStatuses[0].restartCount,PHASE:.status.phase
 kubectl get endpointslices -l kubernetes.io/service-name=campus -o yaml
-kubectl exec client -- curl -sS -i -m 5 http://campus/health
-kubectl exec client -- curl -sS -i -m 5 http://campus/ready
-kubectl exec client -- curl -sS -o /dev/null -w "%{http_code}\n" http://campus/api/info
+kubectl run client --rm -it --restart=Never --image=curlimages/curl:8.12.1 -- \
+  curl -sS -i -m 5 http://campus/health
+kubectl run client --rm -it --restart=Never --image=curlimages/curl:8.12.1 -- \
+  curl -sS -o /dev/null -w "%{http_code}\n" http://campus/api/info
 ```
 
 ### Проверка образа, версии и реального источника ответа
@@ -112,7 +113,8 @@ kubectl exec client -- curl -sS -o /dev/null -w "%{http_code}\n" http://campus/a
 ```bash
 kubectl get pods -l app=campus \
   -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image,IP:.status.podIP,NODE:.spec.nodeName
-kubectl exec client -- curl -fsS http://campus/api/info; echo
+kubectl run client --rm -it --restart=Never --image=curlimages/curl:8.12.1 -- \
+  curl -fsS http://campus/api/info
 ```
 
 Сопоставьте `version` из JSON с тегом образа: если они расходятся, в кластере остались старые Pod или Service указывает на другой набор.
@@ -134,10 +136,10 @@ kubectl exec client -- curl -fsS http://campus/api/info; echo
 
 ## 6.4. Порядок разбора «сайт не открывается»
 
-1. **Где открываем?** `localhost:5080` (dotnet), `localhost:8080` (контейнер или port-forward), `127.0.0.1:8081` (nginx) — четыре разных точки входа с разными владельцами.
-2. **Кто должен слушать порт?** `ss -ltnp | grep 8080` (Linux) или `netstat -ano | findstr :8080` (Windows).
+1. **Где открываем?** `localhost:5080` (dotnet), `localhost:8080` (контейнер или port-forward), `127.0.0.1:8081` (nginx) — разные точки входа с разными владельцами.
+2. **Кто должен слушать порт?** `netstat -ano | findstr :8080` (Windows) или `ss -ltnp | grep 8080` (Linux).
 3. **Процесс/контейнер жив?** `docker ps`, `kubectl get pods`.
-4. **Приложение отвечает внутри?** `docker exec campus ...`, `kubectl exec client -- curl ...`.
+4. **Приложение отвечает внутри?** `docker exec campus ...`, `kubectl run ... curl ...` (см. 6.2).
 5. **Маршрутизация?** EndpointSlice, селектор Service, метки Pod.
 6. **Готовность?** `conditions.ready` в EndpointSlice, `READY` в `kubectl get pods`.
 7. **Логи.** Только после шагов 1–6 — иначе легко «исправить» не ту причину.

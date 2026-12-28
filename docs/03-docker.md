@@ -42,17 +42,21 @@ ENTRYPOINT ["dotnet", "CampusSchedule.dll"]
 | [`Dockerfile:11`](../Dockerfile:11) | `USER app` — непривилегированный пользователь из базового образа |
 | [`Dockerfile:12`](../Dockerfile:12) | `ENTRYPOINT` в exec-форме: процесс `dotnet` получает сигналы напрямую (важно для корректного `docker stop`) |
 
-[`.dockerignore`](../.dockerignore:1) ограничивает контекст сборки: в образ не попадут `bin/`, `obj/`, `docs/`, `k8s/` и прочее.
+[`.dockerignore`](../.dockerignore:1) — стандартный шаблон для .NET-проекта. Он ограничивает контекст сборки: в него не попадут `bin/`, `obj/`, `.git/`, `.vs/`, `docs/`, `deploy/`, `Dockerfile` и `docker-compose*`.
 
 ```text
-*
-!CampusSchedule.csproj
-!Program.cs
-!wwwroot/
-!wwwroot/**
+**/bin
+**/obj
+**/.git
+**/.vs
+**/docs
+**/deploy
+**/*.md
+**/Dockerfile*
+**/docker-compose*
 ```
 
-Это ускоряет `COPY . .` и делает сборку воспроизводимой.
+Результат — быстрый `COPY . .` и воспроизводимая сборка: изменение `docs/` или `README.md` не инвалидирует слой копирования исходников.
 
 ## 3.3. Сборка образа
 

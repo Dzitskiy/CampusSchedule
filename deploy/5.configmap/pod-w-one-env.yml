@@ -4,20 +4,16 @@ metadata:
   name: campus-schedule
   labels:
     app: campus-schedule
-    version: "1.0"
 spec:
-  automountServiceAccountToken: false
   containers:
-  - name: campus-schedule
-    image: campus-schedule:1.0
-    imagePullPolicy: IfNotPresent
-    ports:
-      - name: http
-        containerPort: 8080
-        protocol: TCP
-    env:
-    - name: CAMPUS_VERSION
-      valueFrom:
-        configMapKeyRef:
-          name: campus-schedule-settings
-          key: campusVersion
+    - name: campus-schedule
+      image: campus-schedule:1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
+      env:
+        - name: CAMPUS_VERSION
+          valueFrom:
+            configMapKeyRef:
+              name: campus-schedule-settings
+              key: campusVersion
