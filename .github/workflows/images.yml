@@ -1,0 +1,85 @@
+name: CampusSchedule images
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'src/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+    inputs:
+      docker_hub:
+        description: 'Дополнительно опубликовать три образа в Docker Hub'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: campus-schedule-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and verify all versions
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for version in 1.0 2.0 3.0; do
+            image="campus-schedule:$version"
+            docker build --build-arg VERSION="$version" --tag "$image" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=$version" .
+            id=$(docker run -d -p 127.0.0.1:8080:8080 "$image")
+            trap 'docker logs "$id"; docker rm -f "$id"' EXIT
+            url=http://127.0.0.1:8080
+            curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 "$url/health"
+            curl -fsS "$url/api/info" | jq -e --arg v "$version" '.version == $v'
+            expected=200
+            if [[ "$version" == 3.0 ]]; then expected=503; fi
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/ready")" = "$expected"
+            docker rm -f "$id"
+            trap - EXIT
+          done
+
+      - name: Publish to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for version in 1.0 2.0 3.0; do
+            target="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/campus-schedule:$version"
+            docker tag "campus-schedule:$version" "$target"
+            docker push --platform linux/amd64 "$target"
+          done
+
+      - name: Publish to Docker Hub using Docker CLI
+        if: '!cancelled() && steps.build.outcome == ''success'' && github.event_name == ''workflow_dispatch'' && inputs.docker_hub'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in Actions secrets}"
+          : "${DOCKERHUB_TOKEN:?Set DOCKERHUB_TOKEN in Actions secrets}"
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          for version in 1.0 2.0 3.0; do
+            target="$DOCKERHUB_USERNAME/campus-schedule:$version"
+            docker tag "campus-schedule:$version" "$target"
+            docker push "$target"
+          done

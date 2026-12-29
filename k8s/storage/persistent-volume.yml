@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: campus-schedule-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: campus-schedule
+  labels:
+    app: campus-schedule
+spec:
+  securityContext:
+    fsGroup: 1654
+  containers:
+    - name: campus-schedule
+      image: ghcr.io/dzitskiy/campus-schedule:1.0
+      imagePullPolicy: Always
+      ports:
+        - containerPort: 8080
+      volumeMounts:
+        - name: data
+          mountPath: /campus-data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: campus-schedule-data

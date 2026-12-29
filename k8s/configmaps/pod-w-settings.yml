@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: campus-schedule
+  labels:
+    app: campus-schedule
+spec:
+  containers:
+    - name: campus-schedule
+      image: ghcr.io/dzitskiy/campus-schedule:1.0
+      imagePullPolicy: Always
+      ports:
+        - containerPort: 8080
+      volumeMounts:
+        - name: settings
+          mountPath: /app/config
+  volumes:
+    - name: settings
+      configMap:
+        name: campus-schedule-settings

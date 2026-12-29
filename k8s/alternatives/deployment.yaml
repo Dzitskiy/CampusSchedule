@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: campus
+  template:
+    metadata:
+      labels:
+        app: campus
+    spec:
+      containers:
+        - name: campus
+          image: ghcr.io/dzitskiy/campus-schedule:1.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080

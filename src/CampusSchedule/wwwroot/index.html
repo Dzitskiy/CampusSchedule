@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ИВТ-21 · CampusSchedule</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f3f6fc; color: #142750; font: 18px system-ui, sans-serif }
+    main { width: min(1120px, 92%); margin: clamp(24px, 5vh, 68px) auto }
+    header, .toolbar, footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap }
+    header { color: #214abd; font-weight: 750 }
+    header span { color: #485e80; font-weight: 500 }
+    h1 { font-size: clamp(30px, 4vw, 52px); letter-spacing: -.045em; margin: 0 }
+    .toolbar { margin: 24px 0 }
+    button { display: flex; align-items: center; gap: 10px; padding: 13px 22px; background: #214abd; color: white; border: 0; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer }
+    button:hover { background: #143697 }
+    button:disabled { opacity: .7; cursor: progress }
+    dl { display: grid; grid-template-columns: 1fr 3fr 1.4fr 1.3fr; gap: 20px; background: #142e66; color: white; border-radius: 16px; padding: 24px; margin: 0 0 22px }
+    dt { color: #c2d4ff; font-size: 16px }
+    dd { font: bold clamp(18px, 1.65vw, 23px) monospace; margin: 10px 0 0; overflow-wrap: anywhere }
+    #token[data-set="true"] { color: #82f2cc }
+    table { width: 100%; background: white; border-radius: 16px; border-spacing: 0; text-align: left; box-shadow: 0 4px 24px #132f660a }
+    th, td { padding: clamp(12px, 2.2vh, 24px) 24px }
+    th { color: #526687; font-weight: 500; font-size: 16px }
+    td { border-top: 1px solid #e1e8f4; font-size: clamp(18px, 1.8vw, 25px); font-weight: 600 }
+    td:first-child { color: #214abd; font-variant-numeric: tabular-nums; width: 19% }
+    th:last-child, td:last-child { text-align: right }
+    footer { color: #526687; margin-top: 20px; font-size: 16px }
+    #notice { color: #a12826; font-weight: 600 }
+    @media (max-width: 900px) {
+      dl { grid-template-columns: 1fr 2fr; padding: 18px }
+      th, td { padding: 14px 8px; font-size: clamp(14px, 3.6vw, 18px); overflow-wrap: anywhere }
+      th:last-child { width: 27% }
+      header { font-size: 16px; gap: 6px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>CampusSchedule <span>ИВТ-21 · Понедельник</span></header>
+    <div class="toolbar">
+      <h1>Расписание занятий</h1>
+      <button id="refresh" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 4v7h-7M21 11a9 9 0 1 0-2 7"/>
+        </svg>
+        Обновить
+      </button>
+    </div>
+    <dl aria-label="Данные экземпляра">
+      <div><dt>Версия</dt><dd id="version">—</dd></div>
+      <div><dt>Экземпляр</dt><dd id="instance">—</dd></div>
+      <div><dt>Site</dt><dd id="site">—</dd></div>
+      <div><dt>Токен</dt><dd id="token">—</dd></div>
+    </dl>
+    <p id="notice" role="alert" hidden></p>
+    <table aria-label="Расписание ИВТ-21">
+      <thead><tr><th>Время</th><th>Дисциплина</th><th>Аудитория</th></tr></thead>
+      <tbody id="lessons"></tbody>
+    </table>
+    <footer role="status"><span id="status"></span><span id="previous"></span></footer>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const button = byId('refresh');
+    let lastInstance;
+    let count = 0;
+
+    async function refresh() {
+      button.disabled = true;
+      byId('notice').hidden = true;
+      byId('status').textContent = 'Загрузка…';
+      try {
+        const response = await fetch('/api/schedule', {
+          cache: 'no-store', signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        const rows = data.lessons.map(lesson => {
+          const row = document.createElement('tr');
+          for (const value of [lesson.time, lesson.title, lesson.room || '—']) {
+            row.insertCell().textContent = value;
+          }
+          return row;
+        });
+        byId('lessons').replaceChildren(...rows);
+        byId('version').textContent = data.version;
+        byId('instance').textContent = data.instance;
+        byId('site').textContent = data.site ?? '—';
+        const configured = data.tokenConfigured;
+        byId('token').dataset.set = String(configured);
+        byId('token').textContent = configured == null ? '—' : configured ? 'Задан' : 'Не задан';
+        byId('previous').textContent = !lastInstance ? '' :
+          lastInstance === data.instance ? 'Ответил тот же экземпляр' : 'Экземпляр сменился';
+        lastInstance = data.instance;
+        byId('status').textContent = 'Ответ №' + (++count) + ' · ' + new Date().toLocaleTimeString('ru-RU');
+      } catch {
+        byId('notice').textContent = 'Не удалось получить расписание. Нажмите «Обновить», чтобы повторить запрос.';
+        byId('notice').hidden = false;
+        byId('status').textContent = count ? 'Показан последний успешный ответ' : '';
+        byId('previous').textContent = '';
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    button.addEventListener('click', refresh);
+    refresh();
+  </script>
+</body>
+</html>
